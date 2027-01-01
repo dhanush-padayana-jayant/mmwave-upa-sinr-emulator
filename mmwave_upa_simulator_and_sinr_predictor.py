@@ -109,7 +109,9 @@ def compute_2d_upa_gain_linear(theta_deg, phi_deg, theta_s_deg, phi_s_deg,
 # =====================================================================
 # 3. 50,000-ITERATION MONTE CARLO SIMULATOR
 # =====================================================================
-def generate_50k_upa_dataset(cfg: UPA2DSimConfig):
+def generate_50k_upa_dataset(cfg: UPA2DSimConfig, design=None, csv_filename="mmWave_28GHz_50k_2D_UPA_and_RefAntenna.csv", verbose=True):
+    """design=(nx, nz, dx_lambda, dz_lambda) fixes the array for every iteration;
+    design=None keeps the original behaviour (array drawn at random each iteration)."""
     t0 = time.time()
     p_tx_w = 10.0**((cfg.p_tx_dbm - 30.0) / 10.0)
     noise_dbm = cfg.n0_dbm_hz + 10.0 * np.log10(cfg.bw_hz) + cfg.nf_db
@@ -120,15 +122,19 @@ def generate_50k_upa_dataset(cfg: UPA2DSimConfig):
     delta_h = cfg.bs_height_m - cfg.ue_height_m
 
     records = []
-    print(f"Starting {cfg.num_iterations} Monte Carlo runs over {cfg.area_sq_km} km^2...")
+    if verbose:
+        print(f"Starting {cfg.num_iterations} Monte Carlo runs over {cfg.area_sq_km} km^2...")
 
     for it in range(cfg.num_iterations):
         # Sample dynamic network density and dynamic 2D antenna parameters
         lambda_bs = np.random.uniform(*cfg.lambda_bs_range)
-        nx = int(np.random.choice(cfg.nx_choices))
-        nz = int(np.random.choice(cfg.nz_choices))
-        dx_lam = np.random.uniform(*cfg.dx_lambda_range)
-        dz_lam = np.random.uniform(*cfg.dz_lambda_range)
+        if design is None:
+            nx = int(np.random.choice(cfg.nx_choices))
+            nz = int(np.random.choice(cfg.nz_choices))
+            dx_lam = np.random.uniform(*cfg.dx_lambda_range)
+            dz_lam = np.random.uniform(*cfg.dz_lambda_range)
+        else:
+            nx, nz, dx_lam, dz_lam = design
 
         num_bs = np.random.poisson(lambda_bs * cfg.area_sq_km)
         if num_bs == 0:
@@ -264,9 +270,10 @@ def generate_50k_upa_dataset(cfg: UPA2DSimConfig):
         })
 
     df = pd.DataFrame(records)
-    csv_filename = "mmWave_28GHz_50k_2D_UPA_and_RefAntenna.csv"
-    df.to_csv(csv_filename, index=False)
-    print(f"Done in {time.time() - t0:.1f}s! Saved {len(df)} runs to '{csv_filename}'.")
+    if csv_filename:
+        df.to_csv(csv_filename, index=False)
+    if verbose:
+        print(f"Done in {time.time() - t0:.1f}s! Saved {len(df)} runs to '{csv_filename}'.")
     return df
 
 
@@ -359,6 +366,7 @@ def train_and_plot_sinr_predictor(df: pd.DataFrame, cfg: UPA2DSimConfig):
 # =====================================================================
 # 5. EXECUTE 50,000 RUNS AND SINR PREDICTION
 # =====================================================================
-config = UPA2DSimConfig(num_iterations=50000, area_sq_km=2.0)
-df_50k = generate_50k_upa_dataset(config)
-train_and_plot_sinr_predictor(df_50k, config)
+if __name__ == "__main__":
+    config = UPA2DSimConfig(num_iterations=50000, area_sq_km=2.0)
+    df_50k = generate_50k_upa_dataset(config)
+    train_and_plot_sinr_predictor(df_50k, config)

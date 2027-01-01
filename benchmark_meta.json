@@ -1,0 +1,6 @@
+{
+ "simulator_us_per_record": 171.30205416566386,
+ "n_records": 393479,
+ "n_configs": 80,
+ "torch": "2.16.0+cu132"
+}
